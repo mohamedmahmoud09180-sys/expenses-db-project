@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>نظام إدارة المصروفات والميزانية الشخصية | جامعة كرري</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            cairo: ['Cairo', 'sans-serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Cairo', sans-serif;
+    }
+    /* Custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .dark ::-webkit-scrollbar-thumb {
+      background: #475569;
+    }
+    .fade-in {
+      animation: fadeIn 0.25s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-300">
+
+  <!-- الشريط العلوي (Header) -->
+  <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-4">
+      
+      <!-- الشعار والعنوان -->
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex items-center justify-center shadow-md shadow-emerald-600/20 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white leading-tight">
+            إدارة المصروفات والميزانية الشخصية
+          </h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            قاعدة البيانات: <span class="font-mono font-semibold text-emerald-700 dark:text-emerald-400" dir="ltr">expenses_db</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- أدوات التحكم (فلتر المستخدم + الوضع الليلي) -->
+      <div class="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end">
+        <div class="relative flex-1 sm:flex-initial">
+          <select id="userFilter" aria-label="تصفية حسب المستخدم" class="w-full sm:w-48 appearance-none bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-sm font-semibold rounded-xl px-4 py-2.5 pl-9 focus:outline-none focus:ring-2 focus:ring-emerald-500 transition cursor-pointer">
+            <option value="all">جميع المستخدمين</option>
+          </select>
+          <svg class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </div>
+
+        <button id="themeToggle" class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-semibold px-3.5 py-2.5 rounded-xl transition shrink-0">
+          <span id="themeIcon">☀️</span>
+          <span id="themeText" class="hidden sm:inline">الوضع النهاري</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- شريط التبويبات المتجاوب -->
+    <div class="border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/70 dark:bg-slate-900/50">
+      <nav class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        <button class="tab-btn active flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition bg-emerald-600 text-white shadow-sm" data-tab="dashboard">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+          اللوحة التحليلية
+        </button>
+        <button class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800" data-tab="expenses">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          إدارة المصروفات
+        </button>
+        <button class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800" data-tab="budgets">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+          إدارة الميزانيات
+        </button>
+        <button class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800" data-tab="users">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          المستخدمون والتصنيفات
+        </button>
+        <button class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800" data-tab="sql">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/></svg>
+          كود قاعدة البيانات (SQL)
+        </button>
+        <button class="tab-btn flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800" data-tab="team">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+          فريق المشروع
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- المحتوى الرئيسي -->
+  <main class="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
+
+    <!-- 1. اللوحة التحليلية -->
+    <section id="dashboard" class="tab-content fade-in space-y-6">
+      
+      <!-- بطاقات المؤشرات الرئيسية (KPIs) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <!-- إجمالي الميزانيات -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">إجمالي الميزانيات</span>
+            <span class="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+            </span>
+          </div>
+          <p id="totalBudgets" class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white mt-3">0</p>
+          <p class="text-xs text-blue-600 dark:text-blue-400 font-medium mt-1">Total Budgets</p>
+        </div>
+
+        <!-- إجمالي المصروفات -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">إجمالي المصروفات</span>
+            <span class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 17h8m0 0V9m0 8l-8-8-4 4-6-6"/></svg>
+            </span>
+          </div>
+          <p id="totalExpenses" class="text-2xl sm:text-3xl font-extrabold text-rose-600 dark:text-rose-400 mt-3">0</p>
+          <p class="text-xs text-rose-500 font-medium mt-1">Total Expenses</p>
+        </div>
+
+        <!-- المتبقي -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">المبلغ المتبقي</span>
+            <span class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            </span>
+          </div>
+          <p id="remaining" class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-3">0</p>
+          <p class="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">Remaining Balance</p>
+        </div>
+
+        <!-- نسبة الاستخدام -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200/80 dark:border-slate-800 shadow-sm hover:shadow-md transition">
+          <div class="flex items-center justify-between">
+            <span class="text-sm font-semibold text-slate-500 dark:text-slate-400">نسبة الاستخدام</span>
+            <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z"/><path stroke-linecap="round" stroke-linejoin="round" d="M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z"/></svg>
+            </span>
+          </div>
+          <div class="flex items-baseline justify-between mt-3">
+            <p id="usagePercent" class="text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400">0%</p>
+            <span class="text-xs text-slate-400">Usage %</span>
+          </div>
+          <div class="w-full bg-slate-100 dark:bg-slate-800 h-2 rounded-full mt-2 overflow-hidden">
+            <div id="usageBar" class="bg-amber-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- الرسوم البيانية -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">المصروفات حسب التصنيف</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">توزيع النفقات على أبواب الصرف</p>
+            </div>
+          </div>
+          <div class="relative h-64 sm:h-72 flex items-center justify-center">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-slate-900 dark:text-white">المصروفات حسب الشهر</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400">تحليل الصرف الشهري</p>
+            </div>
+          </div>
+          <div class="relative h-64 sm:h-72 flex items-center justify-center">
+            <canvas id="monthChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- ملخص مقارنة الميزانية بالمصروفات لكل تصنيف -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4">نسبة استهلاك الميزانية حسب التصنيف</h3>
+        <div id="categoryProgressList" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- 2. إدارة المصروفات -->
+    <section id="expenses" class="tab-content hidden fade-in space-y-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4">تسجيل مصروف جديد</h3>
+        <form id="expenseForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المستخدم</label>
+            <select id="expUser" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التصنيف</label>
+            <select id="expCategory" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المبلغ</label>
+            <input id="expAmount" type="number" step="0.01" min="1" placeholder="مثال: 25000" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">الوصف</label>
+            <input id="expDesc" type="text" placeholder="وصف المصروف..." class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">تاريخ الصرف</label>
+            <input id="expDate" type="date" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          </div>
+          <div class="sm:col-span-2 lg:col-span-5 flex justify-end pt-1">
+            <button type="submit" class="w-full sm:w-auto bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl text-sm shadow-sm transition flex items-center justify-center gap-2">
+              <span>+ إضافة المصروف</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">سجل المصروفات <span class="text-xs font-mono text-slate-400">(expenses)</span></h3>
+          <input id="expenseSearch" type="text" placeholder="ابحث بالوصف أو التصنيف أو المستخدم..." class="w-full sm:w-72 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-right text-sm">
+            <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
+              <tr>
+                <th class="p-3.5">#</th>
+                <th class="p-3.5">المستخدم</th>
+                <th class="p-3.5">التصنيف</th>
+                <th class="p-3.5">المبلغ</th>
+                <th class="p-3.5">الوصف</th>
+                <th class="p-3.5">التاريخ</th>
+                <th class="p-3.5 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="expensesTable" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. إدارة الميزانيات -->
+    <section id="budgets" class="tab-content hidden fade-in space-y-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4">تخصيص ميزانية جديدة</h3>
+        <form id="budgetForm" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 items-end">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">المستخدم</label>
+            <select id="budUser" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">التصنيف</label>
+            <select id="budCategory" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required></select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 mb-1">مبلغ الميزانية</label>
+            <input id="budAmount" type="number" step="0.01" min="1" placeholder="مثال: 150000" class="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          </div>
+          <button type="submit" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-sm transition">
+            + حفظ الميزانية
+          </button>
+        </form>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4">الميزانيات المخصصة <span class="text-xs font-mono text-slate-400">(budgets)</span></h3>
+        <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <table class="w-full text-right text-sm">
+            <thead class="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold">
+              <tr>
+                <th class="p-3.5">#</th>
+                <th class="p-3.5">المستخدم</th>
+                <th class="p-3.5">التصنيف</th>
+                <th class="p-3.5">المبلغ المخصص</th>
+                <th class="p-3.5 text-center">إجراء</th>
+              </tr>
+            </thead>
+            <tbody id="budgetsTable" class="divide-y divide-slate-200 dark:divide-slate-800"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. المستخدمون والتصنيفات -->
+    <section id="users" class="tab-content hidden fade-in grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">المستخدمون <span class="text-xs font-mono text-slate-400">(users)</span></h3>
+          <span id="usersCountBadge" class="text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 px-2.5 py-1 rounded-full">0</span>
+        </div>
+        <form id="userForm" class="flex gap-2">
+          <input id="userName" type="text" placeholder="أدخل اسم المستخدم الجديد..." class="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition shrink-0">إضافة</button>
+        </form>
+        <ul id="usersList" class="divide-y divide-slate-100 dark:divide-slate-800"></ul>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white">التصنيفات <span class="text-xs font-mono text-slate-400">(categories)</span></h3>
+          <span id="categoriesCountBadge" class="text-xs font-bold bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 px-2.5 py-1 rounded-full">0</span>
+        </div>
+        <form id="categoryForm" class="flex gap-2">
+          <input id="categoryName" type="text" placeholder="أدخل اسم التصنيف الجديد..." class="flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" required />
+          <button type="submit" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-5 py-2.5 rounded-xl text-sm transition shrink-0">إضافة</button>
+        </form>
+        <ul id="categoriesList" class="divide-y divide-slate-100 dark:divide-slate-800"></ul>
+      </div>
+    </section>
+
+    <!-- 5. كود SQL -->
+    <section id="sql" class="tab-content hidden fade-in">
+      <div class="bg-slate-900 text-slate-100 rounded-2xl p-5 sm:p-6 border border-slate-800 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-800">
+          <div>
+            <h3 class="text-base font-bold text-white">هيكل قاعدة البيانات والاستعلامات (MySQL)</h3>
+            <p class="text-xs text-slate-400">الكود المصدري الكامل لإنشاء الجداول والبيانات الأولية</p>
+          </div>
+          <button id="copySqlBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 py-2 rounded-xl transition flex items-center gap-1.5">
+            <span>نسخ كود SQL</span>
+          </button>
+        </div>
+        <pre id="sqlSource" dir="ltr" class="text-xs sm:text-sm font-mono text-emerald-300 overflow-x-auto leading-relaxed">-- إنشاء قاعدة البيانات
+CREATE DATABASE expenses_db;
+USE expenses_db;
+
+-- جدول المستخدمين
+CREATE TABLE users (
+  user_id INT AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(100) NOT NULL
+);
+
+-- جدول التصنيفات
+CREATE TABLE categories (
+  category_id INT AUTO_INCREMENT PRIMARY KEY,
+  category_name VARCHAR(100) NOT NULL
+);
+
+-- جدول الميزانيات
+CREATE TABLE budgets (
+  budget_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT,
+  category_id INT,
+  amount DECIMAL(10,2),
+  FOREIGN KEY (user_id) REFERENCES users(user_id),
+  FOREIGN KEY (category_id) REFERENCES categories(category_id)
+);
+
+-- جدول المصروفات
+CREATE TABLE expenses (
+  expense_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT,
+  category_id INT,
+  amount DECIMAL(10,2),
+  description VARCHAR(100),
+  expenses_date DATE,
+  FOREIGN KEY (user_id) REFERENCES users(user_id),
+  FOREIGN KEY (category_id) REFERENCES categories(category_id)
+);
+
+-- إدخال بيانات تجريبية
+INSERT INTO users (name) VALUES ('محمد'), ('أحمد'), ('سارة');
+
+INSERT INTO categories (category_name) VALUES ('الإيجار'), ('التعليم'), ('المواصلات');
+
+INSERT INTO budgets (user_id, category_id, amount) VALUES
+(1, 1, 200000.00),
+(1, 2, 150000.00),
+(1, 3, 80000.00),
+(2, 1, 100000.00);
+
+INSERT INTO expenses (user_id, category_id, amount, description, expenses_date) VALUES
+(1, 1, 100000.00, 'إيجار شهر أكتوبر', '2024-10-01'),
+(1, 2, 30000.00, 'رسوم دراسية', '2024-10-05'),
+(1, 3, 20000.00, 'مواصلات', '2024-10-10');
+
+-- استعلامات عرض البيانات
+SELECT * FROM expenses;
+SELECT * FROM budgets;</pre>
+      </div>
+    </section>
+
+    <!-- 6. فريق المشروع -->
+    <section id="team" class="tab-content hidden fade-in">
+      <div class="max-w-3xl mx-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-l from-emerald-700 to-teal-800 text-white p-6 sm:p-8 text-center">
+          <p class="text-emerald-200 text-xs sm:text-sm font-bold mb-1">بسم الله الرحمن الرحيم</p>
+          <h2 class="text-2xl sm:text-3xl font-extrabold mb-2">جامعة كرري</h2>
+          <p class="text-sm sm:text-base text-emerald-50">كلية علوم الحاسوب وتقانة المعلومات — قسم نظم المعلومات</p>
+          <div class="mt-4 inline-flex flex-wrap justify-center gap-2 text-xs font-semibold">
+            <span class="bg-white/15 px-3 py-1 rounded-full">الدفعة 14</span>
+            <span class="bg-white/15 px-3 py-1 rounded-full">المقرر: قواعد البيانات</span>
+            <span class="bg-white/15 px-3 py-1 rounded-full">دكتور المادة: محمد سعد</span>
+          </div>
+        </div>
+
+        <div class="p-6 sm:p-8">
+          <h3 class="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
+            <span class="w-2 h-6 bg-emerald-600 rounded-full"></span>
+            الطلاب المشاركون في إعداد المشروع
+          </h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">1</span>
+              <span class="text-sm font-semibold">محمد محمود سيد أحمد محمد أحمد</span>
+            </div>
+            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">2</span>
+              <span class="text-sm font-semibold">محمد الخاتم عباس بدوي محمد</span>
+            </div>
+            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">3</span>
+              <span class="text-sm font-semibold">عثمان دفع الله حسين محمد</span>
+            </div>
+            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">4</span>
+              <span class="text-sm font-semibold">حسام الدين عز الدين عمر محمد</span>
+            </div>
+            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">5</span>
+              <span class="text-sm font-semibold">بثينة عبد الرحمن إدريس كاكن</span>
+            </div>
+            <div class="flex items-center gap-3 p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-800">
+              <span class="w-8 h-8 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center justify-center shrink-0">6</span>
+              <span class="text-sm font-semibold">سامية إبراهيم محمد كوكو</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- تذييل الصفحة -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+    مشروع مقرر قواعد البيانات — جامعة كرري | كلية علوم الحاسوب وتقانة المعلومات
+  </footer>
+
+  <!-- إشعار Toast -->
+  <div id="toast" class="fixed bottom-5 left-5 z-50 hidden bg-slate-900 dark:bg-emerald-600 text-white text-sm font-semibold px-4 py-3 rounded-xl shadow-lg transition-all"></div>
+
+  <script>
+    // ===== البيانات الأولية المطابقة لقاعدة البيانات expenses_db =====
+    let users = [
+      { id: 1, name: 'محمد' },
+      { id: 2, name: 'أحمد' },
+      { id: 3, name: 'سارة' },
+    ];
+    let categories = [
+      { id: 1, name: 'الإيجار' },
+      { id: 2, name: 'التعليم' },
+      { id: 3, name: 'المواصلات' },
+    ];
+    let budgets = [
+      { id: 1, userId: 1, categoryId: 1, amount: 200000.00 },
+      { id: 2, userId: 1, categoryId: 2, amount: 150000.00 },
+      { id: 3, userId: 1, categoryId: 3, amount: 80000.00 },
+      { id: 4, userId: 2, categoryId: 1, amount: 100000.00 },
+    ];
+    let expenses = [
+      { id: 1, userId: 1, categoryId: 1, amount: 100000.00, desc: 'إيجار شهر أكتوبر', date: '2024-10-01' },
+      { id: 2, userId: 1, categoryId: 2, amount: 30000.00, desc: 'رسوم دراسية', date: '2024-10-05' },
+      { id: 3, userId: 1, categoryId: 3, amount: 20000.00, desc: 'مواصلات', date: '2024-10-10' },
+    ];
+
+    let currentUser = 'all';
+    let categoryChart = null;
+    let monthChart = null;
+
+    // تعيين تاريخ اليوم كافتراضي في حقل التاريخ
+    document.getElementById('expDate').valueAsDate = new Date();
+
+    // إشعار سريع
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 2600);
+    }
+
+    // ===== التبويبات =====
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => {
+          b.classList.remove('bg-emerald-600', 'text-white', 'shadow-sm');
+          b.classList.add('text-slate-600', 'dark:text-slate-300');
+        });
+        btn.classList.remove('text-slate-600', 'dark:text-slate-300');
+        btn.classList.add('bg-emerald-600', 'text-white', 'shadow-sm');
+
+        document.querySelectorAll('.tab-content').forEach(s => s.classList.add('hidden'));
+        document.getElementById(btn.dataset.tab).classList.remove('hidden');
+      });
+    });
+
+    // ===== الوضع الليلي =====
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      document.getElementById('themeIcon').textContent = isDark ? '☀️' : '🌙';
+      document.getElementById('themeText').textContent = isDark ? 'الوضع النهاري' : 'الوضع الليلي';
+      renderCharts();
+    });
+
+    // ===== تحديث القوائم المنسدلة ديناميكياً =====
+    function syncDropdowns() {
+      const userFilter = document.getElementById('userFilter');
+      const prevFilter = userFilter.value;
+      userFilter.innerHTML = '<option value="all">جميع المستخدمين</option>' +
+        users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+      if ([...userFilter.options].some(o => o.value === prevFilter)) {
+        userFilter.value = prevFilter;
+      } else {
+        currentUser = 'all';
+      }
+
+      const userOpts = '<option value="">اختر المستخدم...</option>' +
+        users.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+      document.getElementById('expUser').innerHTML = userOpts;
+      document.getElementById('budUser').innerHTML = userOpts;
+
+      const catOpts = '<option value="">اختر التصنيف...</option>' +
+        categories.map(c => `<option value="${c.id}">${c.name}</option>`).join('');
+      document.getElementById('expCategory').innerHTML = catOpts;
+      document.getElementById('budCategory').innerHTML = catOpts;
+    }
+
+    document.getElementById('userFilter').addEventListener('change', e => {
+      currentUser = e.target.value;
+      renderAll();
+    });
+
+    const getUserName = id => users.find(u => u.id === id)?.name || 'غير معروف';
+    const getCategoryName = id => categories.find(c => c.id === id)?.name || 'غير معروف';
+    const formatMoney = num => Number(num).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    function filtered(list) {
+      return currentUser === 'all' ? list : list.filter(x => x.userId == currentUser);
+    }
+
+    // ===== المؤشرات ونسبة الاستهلاك =====
+    function renderKPIs() {
+      const b = filtered(budgets).reduce((s, x) => s + x.amount, 0);
+      const e = filtered(expenses).reduce((s, x) => s + x.amount, 0);
+      const remaining = b - e;
+      const usage = b > 0 ? ((e / b) * 100).toFixed(1) : '0.0';
+
+      document.getElementById('totalBudgets').textContent = formatMoney(b);
+      document.getElementById('totalExpenses').textContent = formatMoney(e);
+      document.getElementById('remaining').textContent = formatMoney(remaining);
+      document.getElementById('usagePercent').textContent = usage + '%';
+      document.getElementById('usageBar').style.width = Math.min(Number(usage), 100) + '%';
+
+      // بطاقات تقدم كل تصنيف
+      const progressContainer = document.getElementById('categoryProgressList');
+      progressContainer.innerHTML = categories.map(c => {
+        const catBud = filtered(budgets).filter(x => x.categoryId === c.id).reduce((s, x) => s + x.amount, 0);
+        const catExp = filtered(expenses).filter(x => x.categoryId === c.id).reduce((s, x) => s + x.amount, 0);
+        const pct = catBud > 0 ? Math.round((catExp / catBud) * 100) : (catExp > 0 ? 100 : 0);
+        const barColor = pct > 90 ? 'bg-rose-500' : pct > 65 ? 'bg-amber-500' : 'bg-emerald-500';
+        return `
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+            <div class="flex justify-between items-center text-sm font-bold mb-1">
+              <span>${c.name}</span>
+              <span class="text-xs font-semibold text-slate-500">${pct}%</span>
+            </div>
+            <div class="w-full bg-slate-200 dark:bg-slate-700 h-2 rounded-full overflow-hidden mb-2">
+              <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${Math.min(pct, 100)}%"></div>
+            </div>
+            <div class="flex justify-between text-xs text-slate-500 dark:text-slate-400">
+              <span>المصروف: <strong class="text-slate-700 dark:text-slate-200">${catExp.toLocaleString()}</strong></span>
+              <span>الميزانية: <strong class="text-slate-700 dark:text-slate-200">${catBud.toLocaleString()}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ===== الرسوم البيانية =====
+    function renderCharts() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#cbd5e1' : '#475569';
+      const gridColor = isDark ? 'rgba(148, 163, 184, 0.1)' : 'rgba(148, 163, 184, 0.2)';
+
+      const catData = categories.map(c => {
+        const total = filtered(expenses).filter(x => x.categoryId === c.id).reduce((s, x) => s + x.amount, 0);
+        return { name: c.name, total };
+      }).filter(c => c.total > 0);
+
+      if (categoryChart) categoryChart.destroy();
+      categoryChart = new Chart(document.getElementById('categoryChart'), {
+        type: 'doughnut',
+        data: {
+          labels: catData.map(c => c.name),
+          datasets: [{
+            data: catData.map(c => c.total),
+            backgroundColor: ['#059669', '#d97706', '#0284c7', '#e11d48', '#7c3aed', '#0d9488'],
+            borderWidth: 2,
+            borderColor: isDark ? '#0f172a' : '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: textColor, font: { family: 'Cairo', weight: 'bold' } }
+            }
+          }
+        }
+      });
+
+      const months = {};
+      filtered(expenses).forEach(e => {
+        const m = e.date.slice(0, 7);
+        months[m] = (months[m] || 0) + e.amount;
+      });
+
+      if (monthChart) monthChart.destroy();
+      monthChart = new Chart(document.getElementById('monthChart'), {
+        type: 'bar',
+        data: {
+          labels: Object.keys(months),
+          datasets: [{
+            label: 'إجمالي المصروفات',
+            data: Object.values(months),
+            backgroundColor: '#059669',
+            borderRadius: 8,
+            maxBarThickness: 48
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: { ticks: { color: textColor, font: { family: 'Cairo' } }, grid: { display: false } },
+            y: { ticks: { color: textColor, font: { family: 'Cairo' } }, grid: { color: gridColor } }
+          },
+          plugins: {
+            legend: {
+              labels: { color: textColor, font: { family: 'Cairo', weight: 'bold' } }
+            }
+          }
+        }
+      });
+    }
+
+    // ===== جداول المصروفات والميزانيات =====
+    function renderExpensesTable() {
+      const q = document.getElementById('expenseSearch').value.trim().toLowerCase();
+      const rows = filtered(expenses).filter(e => {
+        if (!q) return true;
+        return (e.desc || '').toLowerCase().includes(q) ||
+               getCategoryName(e.categoryId).toLowerCase().includes(q) ||
+               getUserName(e.userId).toLowerCase().includes(q);
+      });
+
+      const tbody = document.getElementById('expensesTable');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-6 text-center text-slate-400">لا توجد مصروفات مطابقة للعرض</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(e => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+          <td class="p-3.5 font-mono text-xs text-slate-400">${e.id}</td>
+          <td class="p-3.5 font-semibold">${getUserName(e.userId)}</td>
+          <td class="p-3.5"><span class="bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 px-2.5 py-1 rounded-lg text-xs font-bold">${getCategoryName(e.categoryId)}</span></td>
+          <td class="p-3.5 font-bold text-rose-600 dark:text-rose-400">${formatMoney(e.amount)}</td>
+          <td class="p-3.5 text-slate-600 dark:text-slate-300">${e.desc || '—'}</td>
+          <td class="p-3.5 font-mono text-xs text-slate-500">${e.date}</td>
+          <td class="p-3.5 text-center">
+            <button onclick="deleteExpense(${e.id})" class="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 px-2.5 py-1 rounded-lg text-xs font-bold transition">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('expenseSearch').addEventListener('input', renderExpensesTable);
+
+    function renderBudgetsTable() {
+      const rows = filtered(budgets);
+      const tbody = document.getElementById('budgetsTable');
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="5" class="p-6 text-center text-slate-400">لا توجد ميزانيات مخصصة</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rows.map(b => `
+        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">
+          <td class="p-3.5 font-mono text-xs text-slate-400">${b.id}</td>
+          <td class="p-3.5 font-semibold">${getUserName(b.userId)}</td>
+          <td class="p-3.5"><span class="bg-blue-50 dark:bg-blue-950/70 text-blue-700 dark:text-blue-300 px-2.5 py-1 rounded-lg text-xs font-bold">${getCategoryName(b.categoryId)}</span></td>
+          <td class="p-3.5 font-bold text-emerald-600 dark:text-emerald-400">${formatMoney(b.amount)}</td>
+          <td class="p-3.5 text-center">
+            <button onclick="deleteBudget(${b.id})" class="text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 px-2.5 py-1 rounded-lg text-xs font-bold transition">حذف</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function renderUsersCategories() {
+      document.getElementById('usersCountBadge').textContent = users.length;
+      document.getElementById('categoriesCountBadge').textContent = categories.length;
+
+      document.getElementById('usersList').innerHTML = users.map(u => `
+        <li class="py-3 flex items-center justify-between text-sm">
+          <div class="flex items-center gap-2.5">
+            <span class="w-7 h-7 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center">${u.name[0]}</span>
+            <span class="font-semibold">${u.name}</span>
+          </div>
+          <span class="font-mono text-xs text-slate-400">ID: ${u.id}</span>
+        </li>
+      `).join('');
+
+      document.getElementById('categoriesList').innerHTML = categories.map(c => `
+        <li class="py-3 flex items-center justify-between text-sm">
+          <span class="font-semibold">${c.name}</span>
+          <span class="font-mono text-xs text-slate-400">ID: ${c.id}</span>
+        </li>
+      `).join('');
+    }
+
+    // ===== نماذج الإضافة =====
+    document.getElementById('expenseForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const nextId = expenses.length ? Math.max(...expenses.map(x => x.id)) + 1 : 1;
+      expenses.push({
+        id: nextId,
+        userId: +document.getElementById('expUser').value,
+        categoryId: +document.getElementById('expCategory').value,
+        amount: +document.getElementById('expAmount').value,
+        desc: document.getElementById('expDesc').value.trim(),
+        date: document.getElementById('expDate').value,
+      });
+      e.target.reset();
+      document.getElementById('expDate').valueAsDate = new Date();
+      renderAll();
+      showToast('تم إضافة المصروف بنجاح');
+    });
+
+    document.getElementById('budgetForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const nextId = budgets.length ? Math.max(...budgets.map(x => x.id)) + 1 : 1;
+      budgets.push({
+        id: nextId,
+        userId: +document.getElementById('budUser').value,
+        categoryId: +document.getElementById('budCategory').value,
+        amount: +document.getElementById('budAmount').value,
+      });
+      e.target.reset();
+      renderAll();
+      showToast('تم حفظ الميزانية بنجاح');
+    });
+
+    document.getElementById('userForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('userName').value.trim();
+      if (!name) return;
+      const nextId = users.length ? Math.max(...users.map(x => x.id)) + 1 : 1;
+      users.push({ id: nextId, name });
+      e.target.reset();
+      renderAll();
+      showToast('تم إضافة المستخدم وتحديث القوائم');
+    });
+
+    document.getElementById('categoryForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('categoryName').value.trim();
+      if (!name) return;
+      const nextId = categories.length ? Math.max(...categories.map(x => x.id)) + 1 : 1;
+      categories.push({ id: nextId, name });
+      e.target.reset();
+      renderAll();
+      showToast('تم إضافة التصنيف وتحديث القوائم');
+    });
+
+    // ===== الحذف =====
+    function deleteExpense(id) {
+      expenses = expenses.filter(e => e.id !== id);
+      renderAll();
+      showToast('تم حذف المصروف');
+    }
+
+    function deleteBudget(id) {
+      budgets = budgets.filter(b => b.id !== id);
+      renderAll();
+      showToast('تم حذف الميزانية');
+    }
+
+    // نسخ SQL
+    document.getElementById('copySqlBtn').addEventListener('click', () => {
+      navigator.clipboard.writeText(document.getElementById('sqlSource').textContent);
+      showToast('تم نسخ كود SQL إلى الحافظة');
+    });
+
+    // ===== التحديث الشامل =====
+    function renderAll() {
+      syncDropdowns();
+      renderKPIs();
+      renderCharts();
+      renderExpensesTable();
+      renderBudgetsTable();
+      renderUsersCategories();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
